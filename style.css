@@ -131,6 +131,16 @@ footer {
   padding: 8px;
   margin-bottom: 1rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  max-width: 100%;
+}
+.game-canvas-wrap canvas {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+/* 打砖块等需要滑动的游戏：防止触摸时页面滚动 */
+.game-canvas-wrap-touch {
+  touch-action: none;
 }
 
 .game-instructions {
@@ -168,4 +178,65 @@ footer {
 }
 .replay-btn .icon {
   font-size: 1.2rem;
+}
+
+/* 点击类游戏区域：减少触控延迟 */
+.touch-manipulation {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- 手机触控适配 ---------- */
+@media (hover: none) and (pointer: coarse) {
+  .game-card {
+    min-height: 120px;
+  }
+  .game-card:active {
+    transform: scale(0.98);
+  }
+  .replay-btn, .speed-btn, .dpad-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* 贪吃蛇触控方向键 */
+.touch-dpad {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: 4px;
+  width: 140px;
+  height: 140px;
+  margin: 1rem auto 0;
+  touch-action: manipulation;
+}
+.dpad-btn {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 1.5rem;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, border-color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.dpad-btn:active {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+.dpad-up   { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-center { grid-column: 2; grid-row: 2; pointer-events: none; background: transparent; border-color: transparent; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 3; }
+@media (hover: hover) and (pointer: fine) {
+  .touch-dpad { margin-top: 0.5rem; }
+  .dpad-btn:hover { border-color: var(--accent); background: rgba(124, 156, 255, 0.15); }
 }

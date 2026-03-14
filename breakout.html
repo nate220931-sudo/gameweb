@@ -10,10 +10,10 @@
 <body class="game-page">
   <a href="index.html" class="back-link">← 返回游戏厅</a>
   <h1 class="game-title">打砖块</h1>
-  <div class="game-canvas-wrap">
+  <div class="game-canvas-wrap game-canvas-wrap-touch">
     <canvas id="canvas" width="400" height="480"></canvas>
   </div>
-  <p class="game-instructions">鼠标左右移动控制挡板，接住小球击碎砖块。漏球即失败。</p>
+  <p class="game-instructions">鼠标或手指左右滑动控制挡板，接住小球击碎砖块。漏球即失败。</p>
   <p id="score" style="margin-top:0.5rem;font-family:JetBrains Mono;">得分: 0</p>
   <p id="lastScore" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
   <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
@@ -57,10 +57,20 @@
 
     initBricks();
 
-    canvas.addEventListener('mousemove', (e) => {
+    function setPaddleFromClientX(clientX) {
       const rect = canvas.getBoundingClientRect();
-      mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
-    });
+      mouseX = (clientX - rect.left) * (canvas.width / rect.width);
+    }
+    canvas.addEventListener('mousemove', (e) => setPaddleFromClientX(e.clientX));
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length) setPaddleFromClientX(e.touches[0].clientX);
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length) {
+        e.preventDefault();
+        setPaddleFromClientX(e.touches[0].clientX);
+      }
+    }, { passive: false });
 
     function draw() {
       ctx.fillStyle = '#1a1a24';

@@ -31,7 +31,15 @@
   <div class="game-canvas-wrap">
     <canvas id="canvas" width="320" height="320"></canvas>
   </div>
-  <p class="game-instructions">方向键 ↑↓←→ 控制 · 吃到食物变长，撞墙或撞到自己即结束</p>
+  <p class="game-instructions">方向键或下方按键控制 · 吃到食物变长，撞墙或撞到自己即结束</p>
+  <!-- 手机触控方向键 -->
+  <div class="touch-dpad" id="dpad" aria-label="方向控制">
+    <button type="button" class="dpad-btn dpad-up" data-dir="up" aria-label="上">↑</button>
+    <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="左">←</button>
+    <button type="button" class="dpad-btn dpad-center" aria-hidden="true"></button>
+    <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="右">→</button>
+    <button type="button" class="dpad-btn dpad-down" data-dir="down" aria-label="下">↓</button>
+  </div>
   <p id="score" style="margin-top:0.5rem;font-family:JetBrains Mono;">得分: 0</p>
   <p id="lastScore" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
   <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
@@ -157,6 +165,23 @@
         case 'ArrowRight': if (dir.x === 0) { dir = { x: 1, y: 0 }; }  e.preventDefault(); break;
       }
     });
+
+    // 手机触控方向键
+    function setDirFromDpad(d) {
+      if (!running) return;
+      if (d === 'up'    && dir.y === 0) { dir = { x: 0, y: -1 }; }
+      if (d === 'down'  && dir.y === 0) { dir = { x: 0, y: 1 }; }
+      if (d === 'left'  && dir.x === 0) { dir = { x: -1, y: 0 }; }
+      if (d === 'right' && dir.x === 0) { dir = { x: 1, y: 0 }; }
+    }
+    document.getElementById('dpad').addEventListener('click', (e) => {
+      const d = e.target.closest('.dpad-btn')?.dataset?.dir;
+      if (d) { e.preventDefault(); setDirFromDpad(d); }
+    });
+    document.getElementById('dpad').addEventListener('touchstart', (e) => {
+      const t = e.target.closest('.dpad-btn');
+      if (t?.dataset?.dir) { e.preventDefault(); setDirFromDpad(t.dataset.dir); }
+    }, { passive: false });
 
     (function showLastScore() {
       try {
