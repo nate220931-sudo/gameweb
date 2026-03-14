@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>贪吃蛇 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    .speed-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .speed-label { color: var(--muted); font-size: 0.9rem; }
+    .speed-btn {
+      padding: 0.4rem 0.9rem; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; font-family: inherit; font-size: 0.9rem; cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .speed-btn:hover { border-color: var(--accent); }
+    .speed-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  </style>
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">贪吃蛇</h1>
+  <div class="speed-row">
+    <span class="speed-label">速度：</span>
+    <button type="button" class="speed-btn" data-speed="180" aria-pressed="false">慢速</button>
+    <button type="button" class="speed-btn active" data-speed="120" aria-pressed="true">中速</button>
+    <button type="button" class="speed-btn" data-speed="80" aria-pressed="false">快速</button>
+  </div>
+  <div class="game-canvas-wrap">
+    <canvas id="canvas" width="320" height="320"></canvas>
+  </div>
+  <p class="game-instructions">方向键 ↑↓←→ 控制 · 吃到食物变长，撞墙或撞到自己即结束</p>
+  <p id="score" style="margin-top:0.5rem;font-family:JetBrains Mono;">得分: 0</p>
+  <p id="lastScore" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const lastScoreEl = document.getElementById('lastScore');
+    const replayBtn = document.getElementById('replayBtn');
+    const STORAGE_KEY = 'game_snake_lastScore';
+
+    const GRID = 16;
+    let moveInterval = 120; // 毫秒/格，中速
+    const W = canvas.width / GRID;
+    const H = canvas.height / GRID;
+
+    let snake = [{ x: 5, y: 5 }];
+    let dir = { x: 1, y: 0 };
+    let food = { x: 10, y: 10 };
+    let score = 0;
+    let running = true;
+    let lastMove = 0;
+
+    function randCell() {
+      return {
+        x: Math.floor(Math.random() * W),
+        y: Math.floor(Math.random() * H)
+      };
+    }
+
+    function newFood() {
+      let f;
+      do {
+        f = randCell();
+      } while ( snake.some(s => s.x === f.x && s.y === f.y) );
+      food = f;
+    }
+
+    function draw() {
+      ctx.fillStyle = '#1a1a24';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#6bcb8e';
+      snake.forEach((s, i) => {
+        ctx.fillRect(s.x * GRID + 1, s.y * GRID + 1, GRID - 2, GRID - 2);
+      });
+
+      ctx.fillStyle = '#ff6b6b';
+      ctx.beginPath();
+      ctx.arc(food.x * GRID + GRID/2, food.y * GRID + GRID/2, GRID/2 - 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function update(t) {
+      if (!running) return;
+      if (t - lastMove < moveInterval) {
+        requestAnimationFrame(update);
+        return;
+      }
+      lastMove = t;
+
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+      if (head.x < 0 || head.x >= W || head.y < 0 || head.y >= H) {
+        gameOver();
+        return;
+      }
+      if (snake.some(s => s.x === head.x && s.y === head.y)) {
+        gameOver();
+        return;
+      }
+      snake.unshift(head);
+      if (head.x === food.x && head.y === food.y) {
+        score += 10;
+        scoreEl.textContent = '得分: ' + score;
+        newFood();
+      } else {
+        snake.pop();
+      }
+      draw();
+      requestAnimationFrame(update);
+    }
+
+    function gameOver() {
+      running = false;
+      scoreEl.textContent = '游戏结束！得分: ' + score;
+      try { localStorage.setItem(STORAGE_KEY, String(score)); } catch (e) {}
+      replayBtn.classList.remove('hidden');
+    }
+
+    function replay() {
+      snake = [{ x: 5, y: 5 }];
+      dir = { x: 1, y: 0 };
+      score = 0;
+      running = true;
+      lastMove = 0;
+      newFood();
+      scoreEl.textContent = '得分: 0';
+      replayBtn.classList.add('hidden');
+      draw();
+      requestAnimationFrame(update);
+    }
+
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.speed-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+        moveInterval = Number(btn.dataset.speed);
+      });
+    });
+
+    replayBtn.addEventListener('click', replay);
+
+    document.addEventListener('keydown', (e) => {
+      if (!running) return;
+      switch (e.key) {
+        case 'ArrowUp':    if (dir.y === 0) { dir = { x: 0, y: -1 }; } e.preventDefault(); break;
+        case 'ArrowDown':  if (dir.y === 0) { dir = { x: 0, y: 1 }; }  e.preventDefault(); break;
+        case 'ArrowLeft':  if (dir.x === 0) { dir = { x: -1, y: 0 }; } e.preventDefault(); break;
+        case 'ArrowRight': if (dir.x === 0) { dir = { x: 1, y: 0 }; }  e.preventDefault(); break;
+      }
+    });
+
+    (function showLastScore() {
+      try {
+        var last = localStorage.getItem(STORAGE_KEY);
+        if (last != null) lastScoreEl.textContent = '上次得分: ' + last;
+      } catch (e) {}
+    })();
+    newFood();
+    draw();
+    requestAnimationFrame(update);
+  </script>
+</body>
+</html>

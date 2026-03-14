@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>井字棋 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    .ttt-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      width: 180px;
+    }
+    .ttt-cell {
+      aspect-ratio: 1; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; font-weight: 700; cursor: pointer; user-select: none;
+      transition: background 0.2s;
+    }
+    .ttt-cell:hover:empty { background: var(--border); }
+    .ttt-cell.x { color: var(--accent); cursor: default; }
+    .ttt-cell.o { color: var(--success); cursor: default; }
+    .ttt-cell.win { background: rgba(124, 156, 255, 0.2); }
+  </style>
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">井字棋</h1>
+  <div class="game-canvas-wrap">
+    <div class="ttt-grid" id="grid"></div>
+  </div>
+  <p class="game-instructions">你先手 X，电脑 O。三子连成一线即获胜。</p>
+  <p id="status" style="margin-top:0.5rem;">轮到你下</p>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const status = document.getElementById('status');
+    const replayBtn = document.getElementById('replayBtn');
+
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board = ['','','','','','','','',''];
+    let human = 'X', ai = 'O';
+    let over = false;
+
+    function createGrid() {
+      grid.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'ttt-cell';
+        cell.dataset.i = i;
+        cell.addEventListener('click', () => move(i));
+        grid.appendChild(cell);
+      }
+    }
+
+    function checkWin(b, who) {
+      return lines.some(idx => idx.every(i => b[i] === who));
+    }
+
+    function checkDraw(b) {
+      return b.every(c => c !== '');
+    }
+
+    function highlightWin(b, who) {
+      const line = lines.find(idx => idx.every(i => b[i] === who));
+      if (line) line.forEach(i => grid.children[i].classList.add('win'));
+    }
+
+    function move(i) {
+      if (over || board[i] !== '') return;
+      board[i] = human;
+      grid.children[i].textContent = human;
+      grid.children[i].className = 'ttt-cell x';
+
+      if (checkWin(board, human)) {
+        over = true;
+        highlightWin(board, human);
+        status.textContent = '你赢了！';
+        replayBtn.classList.remove('hidden');
+        return;
+      }
+      if (checkDraw(board)) {
+        over = true;
+        status.textContent = '平局';
+        replayBtn.classList.remove('hidden');
+        return;
+      }
+
+      status.textContent = '电脑思考中…';
+      setTimeout(aiMove, 400);
+    }
+
+    function aiMove() {
+      let best = -1, bestScore = -Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] !== '') continue;
+        board[i] = ai;
+        let score = minimax(board, false);
+        board[i] = '';
+        if (score > bestScore) { bestScore = score; best = i; }
+      }
+      if (best === -1) return;
+      board[best] = ai;
+      grid.children[best].textContent = ai;
+      grid.children[best].className = 'ttt-cell o';
+
+      if (checkWin(board, ai)) {
+        over = true;
+        highlightWin(board, ai);
+        status.textContent = '电脑赢了';
+        replayBtn.classList.remove('hidden');
+        return;
+      }
+      if (checkDraw(board)) {
+        over = true;
+        status.textContent = '平局';
+        replayBtn.classList.remove('hidden');
+        return;
+      }
+      status.textContent = '轮到你下';
+    }
+
+    function minimax(b, isMax) {
+      if (checkWin(b, ai)) return 1;
+      if (checkWin(b, human)) return -1;
+      if (checkDraw(b)) return 0;
+      if (isMax) {
+        let best = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (b[i] !== '') continue;
+          b[i] = ai;
+          best = Math.max(best, minimax(b, false));
+          b[i] = '';
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (b[i] !== '') continue;
+          b[i] = human;
+          best = Math.min(best, minimax(b, true));
+          b[i] = '';
+        }
+        return best;
+      }
+    }
+
+    function replay() {
+      board = ['','','','','','','','',''];
+      over = false;
+      status.textContent = '轮到你下';
+      replayBtn.classList.add('hidden');
+      for (let i = 0; i < 9; i++) {
+        grid.children[i].textContent = '';
+        grid.children[i].className = 'ttt-cell';
+      }
+    }
+
+    createGrid();
+    replayBtn.addEventListener('click', replay);
+  </script>
+</body>
+</html>

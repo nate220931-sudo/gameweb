@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>记忆翻牌 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 320px; }
+    .memory-card {
+      aspect-ratio: 1; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 8px; display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; cursor: pointer; user-select: none; transition: transform 0.2s, background 0.2s;
+    }
+    .memory-card:hover { transform: scale(1.02); }
+    .memory-card.flipped { background: var(--border); }
+    .memory-card.matched { opacity: 0.5; cursor: default; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">记忆翻牌</h1>
+  <div class="game-canvas-wrap">
+    <div class="memory-grid" id="grid"></div>
+  </div>
+  <p class="game-instructions">点击卡片翻开，找到相同图案的一对。配对全部完成即胜利。</p>
+  <p id="moves" style="margin-top:0.5rem;font-family:JetBrains Mono;">步数: 0</p>
+  <p id="lastMoves" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
+  <p id="winMsg" class="hidden" style="margin-top:0.5rem;color:var(--success);"></p>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const emojis = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼'];
+    const grid = document.getElementById('grid');
+    const movesEl = document.getElementById('moves');
+    const lastMovesEl = document.getElementById('lastMoves');
+    const winMsg = document.getElementById('winMsg');
+    const replayBtn = document.getElementById('replayBtn');
+    const STORAGE_KEY = 'game_memory_lastMoves';
+    let pairs = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+    let flipped = [];
+    let matched = new Set();
+    let moves = 0;
+
+    function render() {
+      grid.innerHTML = '';
+      pairs.forEach((emoji, i) => {
+        const card = document.createElement('div');
+        card.className = 'memory-card';
+        if (matched.has(i) || flipped.includes(i)) {
+          card.textContent = emoji;
+          if (matched.has(i)) card.classList.add('matched');
+          else card.classList.add('flipped');
+        } else {
+          card.textContent = '?';
+        }
+        card.addEventListener('click', () => flip(i));
+        grid.appendChild(card);
+      });
+    }
+
+    function flip(i) {
+      if (flipped.length === 2 || flipped.includes(i) || matched.has(i)) return;
+      flipped.push(i);
+      render();
+      if (flipped.length === 2) {
+        moves++;
+        movesEl.textContent = '步数: ' + moves;
+        const [a, b] = flipped;
+        if (pairs[a] === pairs[b]) {
+          matched.add(a); matched.add(b);
+          flipped = [];
+          render();
+          if (matched.size === pairs.length) {
+            try { localStorage.setItem(STORAGE_KEY, String(moves)); } catch (e) {}
+            setTimeout(() => {
+              winMsg.textContent = '恭喜！全部配对成功，步数: ' + moves;
+              winMsg.classList.remove('hidden');
+              replayBtn.classList.remove('hidden');
+            }, 200);
+          }
+        } else {
+          setTimeout(() => { flipped = []; render(); }, 600);
+        }
+      }
+    }
+
+    function replay() {
+      pairs = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+      flipped = [];
+      matched = new Set();
+      moves = 0;
+      movesEl.textContent = '步数: 0';
+      winMsg.classList.add('hidden');
+      replayBtn.classList.add('hidden');
+      render();
+    }
+
+    (function showLastMoves() {
+      try {
+        var last = localStorage.getItem(STORAGE_KEY);
+        if (last != null) lastMovesEl.textContent = '上次步数: ' + last;
+      } catch (e) {}
+    })();
+    replayBtn.addEventListener('click', replay);
+    render();
+  </script>
+</body>
+</html>

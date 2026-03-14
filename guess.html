@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>猜数字 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    .guess-area { max-width: 320px; text-align: center; }
+    .guess-input {
+      width: 120px; padding: 0.6rem; margin: 0.5rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      color: var(--text); font-size: 1.2rem; font-family: JetBrains Mono; text-align: center;
+    }
+    .guess-input:focus { outline: none; border-color: var(--accent); }
+    .guess-msg { min-height: 1.5em; margin-top: 0.5rem; color: var(--muted); }
+    .guess-msg.hint-low { color: #7c9cff; }
+    .guess-msg.hint-high { color: #ff9c7c; }
+    .guess-msg.correct { color: var(--success); font-weight: 700; }
+    .guess-history { margin-top: 1rem; font-size: 0.85rem; color: var(--muted); }
+  </style>
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">猜数字</h1>
+  <div class="game-canvas-wrap guess-area">
+    <p class="game-instructions">我想了一个 1～100 的整数，用最少次数猜中它吧。</p>
+    <input type="number" class="guess-input" id="input" min="1" max="100" placeholder="1-100" autocomplete="off">
+    <p id="msg" class="guess-msg"></p>
+    <p id="history" class="guess-history"></p>
+  </div>
+  <p id="count" style="margin-top:0.5rem;font-family:JetBrains Mono;">已猜: 0 次</p>
+  <p id="lastCount" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const input = document.getElementById('input');
+    const msg = document.getElementById('msg');
+    const historyEl = document.getElementById('history');
+    const countEl = document.getElementById('count');
+    const lastCountEl = document.getElementById('lastCount');
+    const replayBtn = document.getElementById('replayBtn');
+    const STORAGE_KEY = 'game_guess_lastCount';
+
+    let secret = 0;
+    let count = 0;
+    let history = [];
+    let over = false;
+
+    function startRound() {
+      secret = Math.floor(Math.random() * 100) + 1;
+      count = 0;
+      history = [];
+      over = false;
+      msg.textContent = '';
+      msg.className = 'guess-msg';
+      historyEl.textContent = '';
+      countEl.textContent = '已猜: 0 次';
+      replayBtn.classList.add('hidden');
+      input.value = '';
+      input.disabled = false;
+      input.focus();
+    }
+
+    function endRound() {
+      over = true;
+      input.disabled = true;
+      replayBtn.classList.remove('hidden');
+    }
+
+    function submit() {
+      const n = parseInt(input.value, 10);
+      if (isNaN(n) || n < 1 || n > 100) {
+        msg.textContent = '请输入 1～100 的整数';
+        msg.className = 'guess-msg';
+        return;
+      }
+      count++;
+      countEl.textContent = '已猜: ' + count + ' 次';
+      history.push(n);
+      historyEl.textContent = '已猜: ' + history.join(', ');
+
+      if (n === secret) {
+        try { localStorage.setItem(STORAGE_KEY, String(count)); } catch (e) {}
+        msg.textContent = '猜对了！就是 ' + secret + '，用了 ' + count + ' 次。';
+        msg.className = 'guess-msg correct';
+        endRound();
+        return;
+      }
+      if (n < secret) {
+        msg.textContent = '太小了，再大一点';
+        msg.className = 'guess-msg hint-low';
+      } else {
+        msg.textContent = '太大了，再小一点';
+        msg.className = 'guess-msg hint-high';
+      }
+      input.value = '';
+      input.focus();
+    }
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submit();
+    });
+
+    (function showLastCount() {
+      try {
+        var last = localStorage.getItem(STORAGE_KEY);
+        if (last != null) lastCountEl.textContent = '上次猜了 ' + last + ' 次';
+      } catch (e) {}
+    })();
+    replayBtn.addEventListener('click', startRound);
+    startRound();
+  </script>
+</body>
+</html>

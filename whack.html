@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>打地鼠 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    .whack-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      max-width: 280px;
+    }
+    .whack-hole {
+      aspect-ratio: 1; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 2.5rem; cursor: pointer; user-select: none; transition: transform 0.15s;
+    }
+    .whack-hole.up { background: var(--border); }
+    .whack-hole.up .mole { display: block; }
+    .whack-hole .mole { display: none; }
+    .whack-hole:not(.up):hover { transform: scale(1.02); }
+    .whack-hole.whacked .mole { filter: brightness(0.5); }
+    .whack-hole { position: relative; }
+    .points-pop {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 1rem; font-weight: 700; color: var(--success); pointer-events: none;
+      animation: pointsFade 0.8s ease-out forwards;
+    }
+    @keyframes pointsFade {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -60px) scale(1); }
+    }
+  </style>
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">打地鼠</h1>
+  <div class="game-canvas-wrap">
+    <div class="whack-grid" id="grid"></div>
+  </div>
+  <p class="game-instructions">地鼠冒头时赶紧点击！限时 30 秒，打得越多分越高。</p>
+  <p id="info" style="margin-top:0.5rem;font-family:JetBrains Mono;">得分: 0 · 剩余 30 秒</p>
+  <p id="lastScore" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
+  <button type="button" id="startBtn" class="replay-btn">开始游戏</button>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const grid = document.getElementById('grid');
+    const info = document.getElementById('info');
+    const lastScoreEl = document.getElementById('lastScore');
+    const startBtn = document.getElementById('startBtn');
+    const replayBtn = document.getElementById('replayBtn');
+    const STORAGE_KEY = 'game_whack_lastScore';
+
+    const ROWS = 3, COLS = 3;
+    const ROUND_SEC = 30;
+    const POP_MIN = 600, POP_MAX = 1200;
+
+    let holes = [];
+    let score = 0;
+    let timeLeft = ROUND_SEC;
+    let running = false;
+    let timerId = null;
+    let popId = null;
+
+    function createGrid() {
+      grid.innerHTML = '';
+      holes = [];
+      for (let i = 0; i < ROWS * COLS; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'whack-hole';
+        cell.dataset.i = i;
+        cell.innerHTML = '<span class="mole">🐹</span>';
+        cell.addEventListener('click', () => whack(i));
+        grid.appendChild(cell);
+        holes.push({ up: false });
+      }
+    }
+
+    function randomHole() {
+      return Math.floor(Math.random() * (ROWS * COLS));
+    }
+
+    function popUp() {
+      if (!running) return;
+      const i = randomHole();
+      if (holes[i].up) return popUp();
+      holes[i].up = true;
+      grid.children[i].classList.add('up');
+      const delay = POP_MIN + Math.random() * (POP_MAX - POP_MIN);
+      popId = setTimeout(() => {
+        if (holes[i].up) {
+          holes[i].up = false;
+          grid.children[i].classList.remove('up', 'whacked');
+        }
+        if (running) popUp();
+      }, delay);
+    }
+
+    function whack(i) {
+      if (!running || !holes[i].up) return;
+      holes[i].up = false;
+      score += 10;
+      info.textContent = '得分: ' + score + ' · 剩余 ' + timeLeft + ' 秒';
+      grid.children[i].classList.add('whacked');
+      grid.children[i].classList.remove('up');
+      var pop = document.createElement('span');
+      pop.className = 'points-pop';
+      pop.textContent = '+10';
+      grid.children[i].appendChild(pop);
+      setTimeout(() => pop.remove(), 800);
+      setTimeout(() => grid.children[i].classList.remove('whacked'), 150);
+    }
+
+    function tick() {
+      if (!running) return;
+      timeLeft--;
+      info.textContent = '得分: ' + score + ' · 剩余 ' + timeLeft + ' 秒';
+      if (timeLeft <= 0) endGame();
+      else timerId = setTimeout(tick, 1000);
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = ROUND_SEC;
+      running = true;
+      info.textContent = '得分: 0 · 剩余 30 秒';
+      startBtn.classList.add('hidden');
+      replayBtn.classList.add('hidden');
+      holes.forEach((h, i) => {
+        h.up = false;
+        grid.children[i].className = 'whack-hole';
+      });
+      popUp();
+      timerId = setTimeout(tick, 1000);
+    }
+
+    function endGame() {
+      running = false;
+      if (timerId) clearTimeout(timerId);
+      if (popId) clearTimeout(popId);
+      info.textContent = '时间到！得分: ' + score;
+      try { localStorage.setItem(STORAGE_KEY, String(score)); } catch (e) {}
+      replayBtn.classList.remove('hidden');
+    }
+
+    function replay() {
+      startGame();
+    }
+
+    (function showLastScore() {
+      try {
+        var last = localStorage.getItem(STORAGE_KEY);
+        if (last != null) lastScoreEl.textContent = '上次得分: ' + last;
+      } catch (e) {}
+    })();
+    createGrid();
+    startBtn.addEventListener('click', startGame);
+    replayBtn.addEventListener('click', replay);
+  </script>
+</body>
+</html>

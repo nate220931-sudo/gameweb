@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>打砖块 - 迷你游戏厅</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body class="game-page">
+  <a href="index.html" class="back-link">← 返回游戏厅</a>
+  <h1 class="game-title">打砖块</h1>
+  <div class="game-canvas-wrap">
+    <canvas id="canvas" width="400" height="480"></canvas>
+  </div>
+  <p class="game-instructions">鼠标左右移动控制挡板，接住小球击碎砖块。漏球即失败。</p>
+  <p id="score" style="margin-top:0.5rem;font-family:JetBrains Mono;">得分: 0</p>
+  <p id="lastScore" style="font-size:0.85rem;color:var(--muted);margin-top:0.25rem;"></p>
+  <button type="button" id="replayBtn" class="replay-btn hidden" aria-label="再来一次">
+    <span class="icon">🔄</span> 再来一次
+  </button>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const lastScoreEl = document.getElementById('lastScore');
+    const replayBtn = document.getElementById('replayBtn');
+    const STORAGE_KEY = 'game_breakout_lastScore';
+
+    const PADDLE_W = 80, PADDLE_H = 10, BALL_R = 6;
+    const BRICK_COLS = 10, BRICK_ROWS = 6, BRICK_GAP = 4;
+    const BRICK_W = (canvas.width - (BRICK_COLS + 1) * BRICK_GAP) / BRICK_COLS;
+    const BRICK_H = 22;
+
+    let paddle = { x: canvas.width / 2 - PADDLE_W / 2, y: canvas.height - 30 };
+    let ball = { x: canvas.width / 2, y: canvas.height / 2, dx: 4, dy: -4 };
+    let bricks = [];
+    let score = 0;
+    let running = true;
+    let mouseX = paddle.x + PADDLE_W / 2;
+    let gameInterval;
+
+    function initBricks() {
+      bricks = [];
+      for (let row = 0; row < BRICK_ROWS; row++) {
+        for (let col = 0; col < BRICK_COLS; col++) {
+          bricks.push({
+            x: BRICK_GAP + col * (BRICK_W + BRICK_GAP),
+            y: 40 + row * (BRICK_H + BRICK_GAP),
+            w: BRICK_W, h: BRICK_H,
+            alive: true
+          });
+        }
+      }
+    }
+
+    initBricks();
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+    });
+
+    function draw() {
+      ctx.fillStyle = '#1a1a24';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      paddle.x = Math.max(0, Math.min(canvas.width - PADDLE_W, mouseX - PADDLE_W / 2));
+      ctx.fillStyle = '#7c9cff';
+      ctx.fillRect(paddle.x, paddle.y, PADDLE_W, PADDLE_H);
+
+      ctx.fillStyle = '#e8e6e3';
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+      ctx.fill();
+
+      bricks.forEach(b => {
+        if (!b.alive) return;
+        ctx.fillStyle = '#6bcb8e';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      });
+    }
+
+    function update() {
+      if (!running) return;
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+      if (ball.x - BALL_R <= 0 || ball.x + BALL_R >= canvas.width) ball.dx *= -1;
+      if (ball.y - BALL_R <= 0) ball.dy *= -1;
+      if (ball.y + BALL_R >= canvas.height) {
+        running = false;
+        scoreEl.textContent = '游戏结束！得分: ' + score;
+        try { localStorage.setItem(STORAGE_KEY, String(score)); } catch (e) {}
+        replayBtn.classList.remove('hidden');
+        return;
+      }
+      if (ball.y + BALL_R >= paddle.y && ball.y - BALL_R <= paddle.y + PADDLE_H &&
+          ball.x >= paddle.x && ball.x <= paddle.x + PADDLE_W) {
+        ball.dy = -Math.abs(ball.dy);
+      }
+      bricks.forEach(b => {
+        if (!b.alive) return;
+        if (ball.x + BALL_R >= b.x && ball.x - BALL_R <= b.x + b.w &&
+            ball.y + BALL_R >= b.y && ball.y - BALL_R <= b.y + b.h) {
+          b.alive = false;
+          ball.dy *= -1;
+          score += 10;
+          scoreEl.textContent = '得分: ' + score;
+        }
+      });
+      if (bricks.every(b => !b.alive)) {
+        running = false;
+        scoreEl.textContent = '通关！得分: ' + score;
+        try { localStorage.setItem(STORAGE_KEY, String(score)); } catch (e) {}
+        replayBtn.classList.remove('hidden');
+      }
+      draw();
+    }
+
+    function replay() {
+      if (gameInterval) clearInterval(gameInterval);
+      paddle = { x: canvas.width / 2 - PADDLE_W / 2, y: canvas.height - 30 };
+      ball = { x: canvas.width / 2, y: canvas.height / 2, dx: 4, dy: -4 };
+      score = 0;
+      running = true;
+      mouseX = paddle.x + PADDLE_W / 2;
+      initBricks();
+      scoreEl.textContent = '得分: 0';
+      replayBtn.classList.add('hidden');
+      draw();
+      gameInterval = setInterval(update, 1000 / 60);
+    }
+
+    (function showLastScore() {
+      try {
+        var last = localStorage.getItem(STORAGE_KEY);
+        if (last != null) lastScoreEl.textContent = '上次得分: ' + last;
+      } catch (e) {}
+    })();
+    replayBtn.addEventListener('click', replay);
+    gameInterval = setInterval(update, 1000 / 60);
+  </script>
+</body>
+</html>
